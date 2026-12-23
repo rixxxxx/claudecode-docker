@@ -334,6 +334,20 @@ sync_egress_proxy_sidecar() {
     fi
 }
 
+# ensure_squid_workspace_dir <workspace> -- creates the workspace's
+# .squid-claudecode-docker/ (as the invoking host user) and seeds a
+# comment-only 00-empty.conf if it holds no *.conf file yet: squid.conf
+# includes workspace/*.conf, and Squid refuses to start if that glob matches
+# nothing. Never overwrites an existing file.
+ensure_squid_workspace_dir() {
+    local dir="$1/.squid-claudecode-docker"
+    mkdir -p "$dir"
+    if ! compgen -G "$dir/*.conf" > /dev/null; then
+        printf '# Placeholder written by cc-container: Squid needs at least one *.conf\n# file here to start. Add your own *.conf files for extra domains.\n' \
+            > "$dir/00-empty.conf"
+    fi
+}
+
 main() {
     # docker compose auto-loads .env for its own ${...} interpolation, but
     # this script also needs HTTP_PROXY/HTTPS_PROXY/ENTERPRISE_PROXY_AUTH at
@@ -369,15 +383,12 @@ main() {
 
     # Per-workspace Squid additions: mount the target workspace's own
     # .squid-claudecode-docker/ folder into the egress-proxy alongside this
-    # repo's defaults. Create it here (as the invoking host user) if it
-    # doesn't exist yet, rather than letting Docker auto-create the
-    # bind-mount source — Docker would create it as root, leaving it
-    # unwritable by the user for future edits. An empty folder has the same
-    # effect as the old .squid-empty/ placeholder fallback (no extra
-    # domains). The "-claudecode-docker" suffix keeps this unambiguous in
-    # case a workspace ever has an unrelated ".squid" folder of its own for
-    # something else.
-    mkdir -p "$HOST_WORKSPACE/.squid-claudecode-docker"
+    # repo's defaults. Created here (as the invoking host user) rather than
+    # letting Docker auto-create the bind-mount source -- Docker would create
+    # it as root, leaving it unwritable by the user for future edits. The
+    # "-claudecode-docker" suffix keeps this unambiguous in case a workspace
+    # ever has an unrelated ".squid" folder of its own for something else.
+    ensure_squid_workspace_dir "$HOST_WORKSPACE"
     export SQUID_WORKSPACE_DIR="$HOST_WORKSPACE/.squid-claudecode-docker"
 
     COMPOSE_PROJECT_NAME="$(derive_compose_project_name "$HOST_WORKSPACE")"

@@ -631,7 +631,9 @@ touching this code:
 the invoking host user, if it doesn't already exist) and exports
 `SQUID_WORKSPACE_DIR` to it — creating it here rather than letting Docker
 auto-create the bind-mount source avoids Docker creating it as root and
-leaving it unwritable for future edits. `docker-compose.yml`'s own
+leaving it unwritable for future edits. If the folder holds no `*.conf`
+file, it also writes a comment-only `00-empty.conf` there, because Squid
+doesn't start when an `include` glob matches nothing. `docker-compose.yml`'s own
 `${SQUID_WORKSPACE_DIR:-./.squid-empty}` default only matters if
 `docker compose` is invoked directly, bypassing `cc-container`.
 `docker-compose.yml` bind-mounts it into `egress-proxy` at
